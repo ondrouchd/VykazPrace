@@ -88,6 +88,7 @@
   .daily-work-summaries { @apply flex flex-wrap items-center justify-end gap-x-3 gap-y-2; }
   .daily-customer-summaries { @apply flex flex-wrap items-center justify-end gap-1.5; }
   .daily-customer-summary { @apply inline-flex items-center rounded-full border border-slate-200 bg-white px-2 py-1 text-xs font-medium tabular-nums text-slate-600; }
+  .non-billable-day-flag { @apply border-rose-300 bg-rose-50 text-rose-800; }
   .daily-hours-indicator { @apply inline-flex items-center gap-1.5 rounded-full px-2 py-1 text-xs tabular-nums; color: #15803d; background: #f0fdf4; }
   .daily-hours-indicator[data-state="amber"] { color: #a16207; background: #fefce8; }
   .daily-hours-indicator[data-state="red"] { color: #b91c1c; background: #fef2f2; }

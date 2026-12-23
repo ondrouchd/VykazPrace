@@ -6,7 +6,7 @@ SuperAdmin v sekci **Objednávky** zapíše zákazníka, číslo objednávky, ú
 
 Při zadávání práce našeptávač nabízí odpovídající popisy z vlastních záznamů pracovníka za posledních 30 dní. Pokud vzdálené načtení selže, použije návrhy z aktuálního přehledu; přesná dříve zadaná shoda se také stále nabízí a volný text zůstává povolený.
 
-Položku lze označit **Nefakturovat**. V přehledu je zvýrazněná červeně, ale její hodiny se nezapočítávají do součtů ani do PDF/RTF výkazů. Pracovník najde všechny takto označené položky také pod červeným upozorněním u zadávání práce, bez ohledu na měsíc záznamu nebo vybrané období. Upozornění zůstává, dokud označení nezruší nebo položku nesmaže. Příznak se uchovává i v zálohách; položky ze starších záloh jsou fakturovatelné.
+Položku lze označit **Nefakturovat**. V přehledu je zvýrazněná červeně a její den je označen i při sbalení, včetně součtu nevykázaných hodin daného dne podle vybraných filtrů. Tyto hodiny se nezapočítávají do ostatních součtů ani do PDF/RTF výkazů. Pracovník najde všechny takto označené položky také pod červeným upozorněním u zadávání práce, bez ohledu na měsíc záznamu nebo vybrané období. Upozornění zůstává, dokud označení nezruší nebo položku nesmaže. Příznak se uchovává i v zálohách; položky ze starších záloh jsou fakturovatelné.
 
 Zákazník může mít vedle běžného názvu také volitelný **Oficiální název**. Jeho hodnota se používá v hlavičce zákaznických sekcí PDF/RTF; není-li vyplněna, použije se běžný název. CSV recovery ZIP toto pole exportuje a importuje; starší zálohy bez něj zůstávají podporované.
 

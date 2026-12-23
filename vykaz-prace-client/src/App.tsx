@@ -327,8 +327,12 @@ function Entries({ user, notify, administration }: { user: User; notify: Notify;
     else workSummaryByDate.set(summary.date, [summary]);
   }
   const customerSummaryByDate = new Map<string, { customerId: string; alias: string; name: string; hours: number }[]>();
+  const nonBillableHoursByDate = new Map<string, number>();
   for (const entry of data?.items ?? []) {
-    if (entry.isNonBillable) continue;
+    if (entry.isNonBillable) {
+      nonBillableHoursByDate.set(entry.date, (nonBillableHoursByDate.get(entry.date) ?? 0) + entry.hours);
+      continue;
+    }
     const summaries = customerSummaryByDate.get(entry.date);
     const existing = summaries?.find(summary => summary.customerId === entry.customerId);
     if (existing) existing.hours = Math.round((existing.hours + entry.hours) * 100) / 100;
@@ -574,13 +578,15 @@ function Entries({ user, notify, administration }: { user: User; notify: Notify;
                   const weekday = formatWeekday(day.date);
                   const workSummaries = workSummaryByDate.get(day.date) ?? [];
                   const customerSummaries = customerSummaryByDate.get(day.date) ?? [];
+                  const nonBillableHours = nonBillableHoursByDate.get(day.date);
                   return <Fragment key={day.date}>
                   <tr className="date-group-row"><th colSpan={showWorkerColumn ? 8 : 7}>
                     <button type="button" className="date-group-toggle" aria-expanded={expanded}
-                      aria-label={`${expanded ? 'Sbalit' : 'Rozbalit'} záznamy za ${formatDate(day.date)}, ${weekday}`}
+                      aria-label={`${expanded ? 'Sbalit' : 'Rozbalit'} záznamy za ${formatDate(day.date)}, ${weekday}${nonBillableHours !== undefined ? `, obsahuje nevykázané položky, nevykázané hodiny: ${hours(nonBillableHours)}` : ''}`}
                       onClick={() => toggleDate(day.date)}>
                       <span>{formatDate(day.date)} · {weekday}</span>
                       <span className="date-group-meta">
+                        {nonBillableHours !== undefined && <span className="daily-customer-summary non-billable-day-flag">Obsahuje nevykázané položky - {hours(nonBillableHours)} h</span>}
                         <span className="daily-customer-summaries" aria-label={`Hodiny podle projektu za ${formatDate(day.date)}`}>
                           {customerSummaries.map(summary => <span className="daily-customer-summary"
                             key={summary.customerId} title={summary.name}>
@@ -674,13 +680,15 @@ function Entries({ user, notify, administration }: { user: User; notify: Notify;
                       const weekday = formatWeekday(day.date);
                       const workSummaries = workSummaryByDate.get(day.date) ?? [];
                       const customerSummaries = customerSummaryByDate.get(day.date) ?? [];
+                      const nonBillableHours = nonBillableHoursByDate.get(day.date);
                       return <Fragment key={day.date}>
                         <tr className="date-group-row"><th colSpan={showWorkerColumn ? 8 : 7}>
                           <button type="button" className="date-group-toggle" aria-expanded={expanded}
-                            aria-label={`${expanded ? 'Sbalit' : 'Rozbalit'} záznamy za ${formatDate(day.date)}, ${weekday}`}
+                            aria-label={`${expanded ? 'Sbalit' : 'Rozbalit'} záznamy za ${formatDate(day.date)}, ${weekday}${nonBillableHours !== undefined ? `, obsahuje nevykázané položky, nevykázané hodiny: ${hours(nonBillableHours)}` : ''}`}
                             onClick={() => toggleDate(day.date)}>
                             <span>{formatDate(day.date)} · {weekday}</span>
                             <span className="date-group-meta">
+                              {nonBillableHours !== undefined && <span className="daily-customer-summary non-billable-day-flag">Obsahuje nevykázané položky - {hours(nonBillableHours)} h</span>}
                               <span className="daily-customer-summaries" aria-label={`Hodiny podle projektu za ${formatDate(day.date)}`}>
                                 {customerSummaries.map(summary => <span className="daily-customer-summary"
                                   key={summary.customerId} title={summary.name}>

@@ -126,6 +126,7 @@ test('marks an estimate and later returns it to the report', async ({ page }) =>
   const warning = page.locator('.non-billable-warning');
   await expect(warning).toContainText('Máte 1 nevykázanou položku');
   await expect(page.locator('.daily-hours-indicator')).toContainText('0 / 24 h');
+  await expect(page.locator('.date-group-toggle .non-billable-day-flag')).toBeVisible();
   await page.locator('.date-group-toggle').click();
   const estimateRow = page.locator('tr').filter({ hasText: 'Nacenění' });
   await expect(estimateRow).toHaveClass(/non-billable-row/);
@@ -142,6 +143,7 @@ test('marks an estimate and later returns it to the report', async ({ page }) =>
   await expect(warning).toHaveCount(0);
   await page.clock.setFixedTime(new Date('2025-01-15T12:00:00Z'));
   await page.reload();
+  await expect(page.locator('.date-group-toggle .non-billable-day-flag')).toHaveCount(0);
   await page.locator('.date-group-toggle').click();
   await expect(estimateRow).not.toHaveClass(/non-billable-row/);
   await expect(page.locator('.daily-hours-indicator')).toContainText('1 / 24 h');

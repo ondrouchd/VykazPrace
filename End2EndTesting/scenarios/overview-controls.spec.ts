@@ -1,6 +1,89 @@
 import { expect, test } from '@playwright/test';
 import type { Entry, User } from '../../vykaz-prace-client/src/api';
 
+test('marks collapsed days containing non-billable entries in both views', async ({ page }) => {
+  await page.clock.setFixedTime(new Date('2026-11-20T12:00:00Z'));
+  const worker: User = {
+    id: 'worker-1', username: 'worker', displayName: 'Pracovník', role: 'Worker', active: true,
+  };
+  const common = {
+    userId: worker.id, userName: worker.displayName, customerId: 'customer',
+    customerName: 'Zákazník', customerAlias: 'G', customerActive: true,
+    startTime: '08:00:00', endTime: '09:00:00', calculatedHours: 1, extraHours: 0, hours: 1,
+  };
+  const items: Entry[] = [
+    { ...common, id: 'mixed-work', version: '1', date: '2026-11-16',
+      description: 'Práce', isNonBillable: false },
+    { ...common, id: 'mixed-estimate', version: '2', date: '2026-11-16',
+      customerId: 'other', customerAlias: 'F', description: 'Estimace', isNonBillable: true },
+    { ...common, id: 'mixed-estimate-2', version: '5', date: '2026-11-16', hours: 0.25,
+      customerId: 'third', customerAlias: 'H', description: 'Další estimace', isNonBillable: true },
+    { ...common, id: 'estimate-only', version: '3', date: '2026-11-17',
+      customerId: 'other', customerAlias: 'F', description: 'Jen estimace', isNonBillable: true },
+    { ...common, id: 'work-only', version: '4', date: '2026-11-18',
+      description: 'Jen práce', isNonBillable: false },
+  ];
+  await page.route('**/api/**', async route => {
+    const url = new URL(route.request().url());
+    if (url.pathname === '/api/auth/me') await route.fulfill({ json: worker });
+    else if (url.pathname === '/api/auth/photo') await route.fulfill({ status: 404 });
+    else if (url.pathname === '/api/customers') await route.fulfill({ json: [
+      { id: 'customer', name: 'Zákazník', alias: 'G', officialName: null, active: true },
+      { id: 'other', name: 'Jiný zákazník', alias: 'F', officialName: null, active: true },
+      { id: 'third', name: 'Další zákazník', alias: 'H', officialName: null, active: true },
+    ] });
+    else if (url.pathname === '/api/entries/non-billable')
+      await route.fulfill({ json: items.filter(item => item.isNonBillable) });
+    else if (url.pathname === '/api/entries/') {
+      const customerId = url.searchParams.get('customerId');
+      const visible = items.filter(item => (!customerId || item.customerId === customerId) &&
+        (url.searchParams.get('includeNonBillable') === 'true' || !item.isNonBillable));
+      await route.fulfill({ json: {
+        items: visible, count: visible.length, page: 1, pageSize: visible.length,
+        totalHours: visible.filter(item => !item.isNonBillable).length,
+        customerSummaries: [], dailyWorkSummaries: [],
+      } });
+    } else throw new Error(`Unexpected API request: ${url.pathname}`);
+  });
+
+  await page.goto('/');
+  const day = (date: string) => page.locator('.date-group-toggle').filter({ hasText: date });
+  const mixed = day('16. 11. 2026');
+  const estimateOnly = day('17. 11. 2026');
+  const workOnly = day('18. 11. 2026');
+  const expectFlagBeforeProjects = async () => {
+    const flag = await mixed.locator('.non-billable-day-flag').boundingBox();
+    const project = await mixed.locator('.daily-customer-summaries .daily-customer-summary').first().boundingBox();
+    expect(flag).not.toBeNull();
+    expect(project).not.toBeNull();
+    expect(flag!.x + flag!.width).toBeLessThanOrEqual(project!.x);
+  };
+  const warningColor = await page.locator('.non-billable-warning').evaluate(element => getComputedStyle(element).color);
+  for (const flagged of [mixed, estimateOnly]) {
+    await expect(flagged).toHaveAttribute('aria-expanded', 'false');
+    await expect(flagged).toHaveAccessibleName(/obsahuje nevykázané položky/);
+    await expect(flagged.locator('.non-billable-day-flag')).toHaveCSS('color', warningColor);
+  }
+  await expect(mixed.locator('.non-billable-day-flag')).toHaveText('Obsahuje nevykázané položky - 1,25 h');
+  await expect(mixed).toHaveAccessibleName(/obsahuje nevykázané položky, nevykázané hodiny: 1,25/);
+  await expect(estimateOnly.locator('.non-billable-day-flag')).toHaveText('Obsahuje nevykázané položky - 1 h');
+  await expectFlagBeforeProjects();
+  await expect(workOnly.locator('.non-billable-day-flag')).toHaveCount(0);
+  await mixed.click();
+  await expect(mixed.locator('.non-billable-day-flag')).toBeVisible();
+  await page.getByRole('button', { name: 'Podle týdnů', exact: true }).click();
+  await expect(mixed.locator('.non-billable-day-flag')).toBeVisible();
+  await expectFlagBeforeProjects();
+  await expect(mixed.locator('.non-billable-day-flag')).toHaveText('Obsahuje nevykázané položky - 1,25 h');
+  await expect(estimateOnly.locator('.non-billable-day-flag')).toBeVisible();
+  await expect(workOnly.locator('.non-billable-day-flag')).toHaveCount(0);
+  await page.getByLabel('Zákazník', { exact: true }).selectOption('other');
+  await expect(mixed.locator('.non-billable-day-flag')).toHaveText('Obsahuje nevykázané položky - 1 h');
+  await page.getByLabel('Zákazník', { exact: true }).selectOption('customer');
+  await expect(mixed.locator('.non-billable-day-flag')).toHaveCount(0);
+  await expect(estimateOnly).toHaveCount(0);
+});
+
 test('highlights estimates without counting them in day and week totals', async ({ page }) => {
   const worker: User = {
     id: 'worker-1', username: 'worker', displayName: 'Pracovník Jedna', role: 'Worker', active: true,
@@ -46,6 +129,7 @@ test('highlights estimates without counting them in day and week totals', async 
   await expect(page.locator('.month-group-toggle')).toContainText('Celkem v měsíci: 1 h');
   const day = page.locator('.date-group-toggle');
   await expect(day.locator('.daily-customer-summaries')).toHaveText('G – 1 h');
+  await expect(day.locator('.non-billable-day-flag')).toHaveText('Obsahuje nevykázané položky - 5 h');
   await expect(day.locator('.daily-hours-indicator')).toContainText('1 / 24 h');
   await expect(day.locator('.date-group-count')).toContainText('3 záznamy');
   await day.click();
