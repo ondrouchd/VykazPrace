@@ -30,7 +30,7 @@ public static class Reports
             var start = new DateOnly(year, month, 1);
             var end = start.AddMonths(1);
             var query = db.Entries.AsNoTracking().Where(entry =>
-                entry.UserId == owner && entry.Date >= start && entry.Date < end);
+                entry.UserId == owner && entry.Date >= start && entry.Date < end && !entry.IsNonBillable);
             var customerSuffix = "";
             string? customerName = null;
             if (customerId.HasValue)
@@ -88,7 +88,7 @@ public static class Reports
             string client = "Zákazníci dle výkazu";
             string customerSuffix = "";
             var query = db.Entries.AsNoTracking().Where(entry =>
-                entry.UserId == owner && entry.Date >= from && entry.Date <= to);
+                entry.UserId == owner && entry.Date >= from && entry.Date <= to && !entry.IsNonBillable);
             if (customerId.HasValue)
             {
                 var customer = await db.Customers.AsNoTracking()

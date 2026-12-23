@@ -15,7 +15,7 @@ public sealed record RecoveryOrder(Guid Id, Guid CustomerId, string Number, stri
     bool Approved, bool Active, DateTimeOffset CreatedAt, Guid Version);
 public sealed record RecoveryEntry(Guid Id, Guid UserId, Guid CustomerId, DateOnly Date, string Description,
     decimal Hours, TimeOnly? StartTime, TimeOnly? EndTime, decimal? CalculatedHours, decimal ExtraHours,
-    DateTimeOffset CreatedAt, Guid Version, Guid? WorkOrderId = null);
+    DateTimeOffset CreatedAt, Guid Version, Guid? WorkOrderId = null, bool IsNonBillable = false);
 
 public sealed record DataRecoveryBundle(DateTimeOffset ExportedAt,
     IReadOnlyList<RecoveryCustomer> Customers,
@@ -42,7 +42,8 @@ public static class DataRecoveryBundleArchive
     public const string ConfirmationPhrase = "NAHRADIT VŠECHNA DATA";
     private const string Format = "VykazPrace.CsvBackup";
     private const int LegacyVersion = 1;
-    private const int Version = 2;
+    private const int PreviousVersion = 2;
+    private const int Version = 3;
     private static readonly UTF8Encoding StrictUtf8 = new(false, true);
     private static readonly string[] FileNames =
     [
@@ -96,7 +97,7 @@ public static class DataRecoveryBundleArchive
                 }));
             WriteCsv(archive, "entries.csv",
                 ["id", "userId", "customerId", "date", "description", "hours", "startTime", "endTime",
-                    "calculatedHours", "extraHours", "createdAt", "version", "workOrderId"],
+                    "calculatedHours", "extraHours", "createdAt", "version", "workOrderId", "isNonBillable"],
                 bundle.Entries.Select(row => new[]
                 {
                     row.Id.ToString(), row.UserId.ToString(), row.CustomerId.ToString(),
@@ -104,7 +105,7 @@ public static class DataRecoveryBundleArchive
                     Decimal(row.Hours), Time(row.StartTime), Time(row.EndTime),
                     row.CalculatedHours is { } calculated ? Decimal(calculated) : "",
                     Decimal(row.ExtraHours), row.CreatedAt.ToUniversalTime().ToString("O", CultureInfo.InvariantCulture),
-                    row.Version.ToString(), row.WorkOrderId?.ToString() ?? ""
+                    row.Version.ToString(), row.WorkOrderId?.ToString() ?? "", Bool(row.IsNonBillable)
                 }));
 
             var manifest = new Manifest(Format, Version, bundle.ExportedAt.ToUniversalTime(),
@@ -319,15 +320,17 @@ public static class DataRecoveryBundleArchive
             "id", "userId", "customerId", "date", "description", "hours", "startTime", "endTime",
             "calculatedHours", "extraHours", "createdAt", "version", "workOrderId"
         };
+        var currentEntryHeaders = entryHeaders.Append("isNonBillable").ToArray();
         var entries = ReadRows(archive, "entries.csv",
-            entryHeaders,
+            manifest.Version == Version ? currentEntryHeaders : entryHeaders,
             row => new RecoveryEntry(ParseGuid(row[0]), ParseGuid(row[1]), ParseGuid(row[2]),
                 DateOnly.ParseExact(row[3], "yyyy-MM-dd", CultureInfo.InvariantCulture), row[4],
                 ParseDecimal(row[5]), ParseTime(row[6]), ParseTime(row[7]),
                 row[8].Length == 0 ? null : ParseDecimal(row[8]), ParseDecimal(row[9]),
                 DateTimeOffset.Parse(row[10], CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind),
-                ParseGuid(row[11]), row.Length == entryHeaders.Length && row[12].Length > 0
-                    ? ParseGuid(row[12]) : null),
+                ParseGuid(row[11]), row.Length >= entryHeaders.Length && row[12].Length > 0
+                    ? ParseGuid(row[12]) : null,
+                row.Length == currentEntryHeaders.Length && ParseBool(row[13])),
             manifest.Version == LegacyVersion ? legacyEntryHeaders : null);
 
         var counts = new DataRecoveryBundle(DateTimeOffset.MinValue, customers, users,
@@ -358,7 +361,7 @@ public static class DataRecoveryBundleArchive
             root.EnumerateObject().Count() != 4 ||
             !root.TryGetProperty("format", out var format) || format.GetString() != Format ||
             !root.TryGetProperty("version", out var version) ||
-            version.GetInt32() is not (LegacyVersion or Version) ||
+            version.GetInt32() is not (LegacyVersion or PreviousVersion or Version) ||
             !root.TryGetProperty("exportedAt", out var exportedAt) ||
             !root.TryGetProperty("rowCounts", out var rowCounts) || rowCounts.ValueKind != JsonValueKind.Object)
             throw new DataRecoveryException("Verze nebo struktura manifestu zálohy není podporována.");

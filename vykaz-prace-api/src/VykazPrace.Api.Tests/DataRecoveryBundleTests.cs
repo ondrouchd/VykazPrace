@@ -18,7 +18,7 @@ public sealed class DataRecoveryBundleTests
             true, true, DateTimeOffset.UtcNow, Guid.NewGuid());
         var entry = new RecoveryEntry(Guid.NewGuid(), worker.Id, customer.Id, new DateOnly(2024, 2, 20),
             "Úkol, \"#272\"\r\nPříliš žluťoučký kůň.", 7.25m, new TimeOnly(8, 15), new TimeOnly(15, 30),
-            7.25m, 0m, DateTimeOffset.Parse("2024-02-20T15:30:00+01:00"), Guid.NewGuid(), order.Id);
+            7.25m, 0m, DateTimeOffset.Parse("2024-02-20T15:30:00+01:00"), Guid.NewGuid(), order.Id, true);
         var bundle = new DataRecoveryBundle(DateTimeOffset.UtcNow, [customer], [worker],
             [new RecoveryWorkerCustomerAssignment(worker.Id, customer.Id)], [], [entry], [order]);
 
@@ -83,6 +83,21 @@ public sealed class DataRecoveryBundleTests
     }
 
     [Fact]
+    public void CsvBundle_ReadsVersionTwoEntriesAsBillable()
+    {
+        var entry = new RecoveryEntry(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), new DateOnly(2024, 2, 20),
+            "Estimace", 1m, null, null, null, 0m, DateTimeOffset.UtcNow, Guid.NewGuid(), null, true);
+        var bundle = new DataRecoveryBundle(DateTimeOffset.UtcNow, [], [], [], [], [entry]);
+        var archive = RewriteEntry(DataRecoveryBundleArchive.Write(bundle), "manifest.json", text =>
+            text.Replace("\"version\":3", "\"version\":2", StringComparison.Ordinal));
+        archive = RewriteEntry(archive, "entries.csv", text => text
+            .Replace(",isNonBillable\r\n", "\r\n", StringComparison.Ordinal)
+            .Replace(",true\r\n", "\r\n", StringComparison.Ordinal));
+
+        Assert.False(Assert.Single(DataRecoveryBundleArchive.Read(archive).Entries).IsNonBillable);
+    }
+
+    [Fact]
     public void Validation_RejectsMissingForeignKeysAndUnsupportedManifestVersions()
     {
         var customer = new RecoveryCustomer(Guid.NewGuid(), "Vzorová firma", "F", true);
@@ -99,7 +114,7 @@ public sealed class DataRecoveryBundleTests
 
         var archive = DataRecoveryBundleArchive.Write(bundle);
         var invalidVersion = RewriteEntry(archive, "manifest.json", text =>
-            text.Replace("\"version\":2", "\"version\":999", StringComparison.Ordinal));
+            text.Replace("\"version\":3", "\"version\":999", StringComparison.Ordinal));
         Assert.Throws<DataRecoveryException>(() => DataRecoveryBundleArchive.Read(invalidVersion));
     }
 
@@ -144,10 +159,10 @@ public sealed class DataRecoveryBundleTests
                 using var writer = new StreamWriter(entry.Open(), new UTF8Encoding(false));
                 var text = reader.ReadToEnd();
                 if (item.FullName == "manifest.json")
-                    text = text.Replace("\"version\":2", "\"version\":1", StringComparison.Ordinal)
+                    text = text.Replace("\"version\":3", "\"version\":1", StringComparison.Ordinal)
                         .Replace(",\"orders.csv\":0", "", StringComparison.Ordinal);
                 else if (item.FullName == "entries.csv")
-                    text = text.Replace(",workOrderId\r\n", "\r\n", StringComparison.Ordinal);
+                    text = text.Replace(",workOrderId,isNonBillable\r\n", "\r\n", StringComparison.Ordinal);
                 writer.Write(text);
             }
         }

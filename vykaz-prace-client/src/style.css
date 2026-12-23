@@ -51,6 +51,11 @@
   .customer-summary > strong { @apply shrink-0 text-right font-semibold tabular-nums text-slate-700; }
   .new-entry { @apply bg-teal-50/60; }
   .new-entry p { @apply mb-4 text-sm text-slate-500; }
+  .non-billable-warning { @apply mt-4 rounded-lg border border-rose-300 bg-rose-50 p-3 text-sm text-rose-800; }
+  .non-billable-warning summary { @apply cursor-pointer font-semibold; }
+  .non-billable-warning li { @apply mt-2 flex flex-wrap items-start justify-between gap-2; }
+  .non-billable-warning li span { @apply min-w-0 flex-1 break-words; }
+  .non-billable-warning button { @apply font-semibold underline; }
   .btn { @apply inline-flex items-center justify-center rounded-lg border border-teal-700 bg-teal-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-teal-800; }
   .btn-secondary { @apply inline-flex items-center justify-center rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50; }
   .btn-danger { @apply inline-flex items-center justify-center rounded-lg border border-rose-700 bg-rose-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-rose-800; }
@@ -99,6 +104,9 @@
   .customer-name { @apply mt-1 block max-w-40 text-xs text-slate-400; }
   .entry-order { @apply mt-1 block max-w-52 break-words text-xs leading-snug text-slate-500; }
   .description { @apply min-w-48 max-w-xl whitespace-pre-wrap break-words leading-relaxed; overflow-wrap: anywhere; }
+  .non-billable-row > td { @apply bg-rose-50 text-rose-900; }
+  .non-billable-row > td:first-child { box-shadow: inset 4px 0 0 #be123c; }
+  .non-billable-label { @apply mt-1 block text-xs font-semibold text-rose-700; }
   .row-actions { @apply flex flex-wrap items-center gap-3 text-xs font-medium text-teal-700; }
   .inline-time-editor { @apply inline-flex items-center gap-1; }
   .inline-time-editor input { @apply w-28 rounded border border-slate-300 px-1 py-1 text-sm; }
@@ -121,6 +129,11 @@
   .report-option { @apply flex flex-wrap items-center gap-2; }
   .report-option > span { @apply min-w-0 flex-1 text-sm text-slate-700; }
   .entry-form { @apply border-teal-300; }
+  .entry-date-and-billing { @apply flex min-w-0 items-end gap-2; }
+  .entry-date-and-billing .field { @apply min-w-0 flex-1; }
+  .entry-date-and-billing input[type="date"] { @apply min-w-0 px-1; }
+  .entry-non-billable { @apply mb-4 flex shrink-0 items-center gap-1 pb-3 text-xs font-semibold text-slate-600; }
+  .inline-non-billable { @apply my-2 flex items-center gap-1 text-xs; }
   .description-autocomplete { @apply relative; }
   .description-autocomplete textarea { @apply mb-1; }
   .description-suggestions { @apply absolute z-10 mt-1 max-h-56 w-full overflow-y-auto rounded-lg border border-slate-200 bg-white p-1 shadow-lg; }

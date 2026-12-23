@@ -31,6 +31,8 @@ test('worker can upload, view and remove their profile photo', async ({ page }) 
       await route.fulfill({ json: [] });
     } else if (url.pathname === '/api/orders') {
       await route.fulfill({ json: [] });
+    } else if (url.pathname === '/api/entries/non-billable') {
+      await route.fulfill({ json: [] });
     } else if (url.pathname === '/api/entries/') {
       await route.fulfill({ json: {
         items: [], count: 0, page: 1, pageSize: 100, totalHours: 0,

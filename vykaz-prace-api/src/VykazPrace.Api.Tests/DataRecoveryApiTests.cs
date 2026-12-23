@@ -42,7 +42,7 @@ public sealed class DataRecoveryApiTests(ApiFactory factory) : IClassFixture<Api
         Assert.Equal(HttpStatusCode.Created, (await Send(workerClient, HttpMethod.Post, "/api/entries/",
             new EntryInput(new DateOnly(2024, 2, 20), customer.Id, "Úkol, \"#272\"\r\nČeský popis.", 2.5m,
             StartTime: new TimeOnly(8, 0), EndTime: new TimeOnly(10, 30),
-            WorkOrderId: order.Id))).StatusCode);
+            WorkOrderId: order.Id, IsNonBillable: true))).StatusCode);
 
         var export = await admin.GetAsync("/api/admin/data/export");
         Assert.Equal(HttpStatusCode.OK, export.StatusCode);
@@ -50,6 +50,7 @@ public sealed class DataRecoveryApiTests(ApiFactory factory) : IClassFixture<Api
         var originalBundle = DataRecoveryBundleArchive.Read(archiveBytes);
         Assert.Contains(originalBundle.WorkOrders, item => item.Id == order.Id);
         Assert.Equal(order.Id, Assert.Single(originalBundle.Entries).WorkOrderId);
+        Assert.True(Assert.Single(originalBundle.Entries).IsNonBillable);
         var exportedPhoto = Assert.Single(originalBundle.Users, user => user.Username == worker.Username);
         Assert.Equal("image/png", exportedPhoto.ProfilePhotoContentType);
         Assert.Equal(Convert.ToBase64String(profilePhoto), exportedPhoto.ProfilePhotoBase64);
@@ -95,6 +96,9 @@ public sealed class DataRecoveryApiTests(ApiFactory factory) : IClassFixture<Api
             Assert.Equal("Vzorová společnost s.r.o.", restoredCustomer.OfficialName);
             Assert.Equal(order.Id, await scope.ServiceProvider.GetRequiredService<AppDb>().Entries
                 .Where(entry => entry.Description.StartsWith("Úkol,")).Select(entry => entry.WorkOrderId)
+                .SingleAsync());
+            Assert.True(await scope.ServiceProvider.GetRequiredService<AppDb>().Entries
+                .Where(entry => entry.Description.StartsWith("Úkol,")).Select(entry => entry.IsNonBillable)
                 .SingleAsync());
         }
         Assert.Equal(65, await EntryCount());

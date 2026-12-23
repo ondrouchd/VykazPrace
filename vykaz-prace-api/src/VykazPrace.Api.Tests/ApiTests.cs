@@ -58,7 +58,7 @@ public sealed class ApiTests(ApiFactory factory) : IClassFixture<ApiFactory>
     private static string NormalizePdfText(string text) =>
         string.Join(' ', text.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
 
-    private static string RtfText(byte[] bytes)
+    internal static string RtfText(byte[] bytes)
     {
         Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
         var encoding = Encoding.GetEncoding(1252);
@@ -70,7 +70,7 @@ public sealed class ApiTests(ApiFactory factory) : IClassFixture<ApiFactory>
         return rtf;
     }
 
-    private static async Task<HttpResponseMessage> Send(HttpClient client, HttpMethod method, string path, object? body = null)
+    internal static async Task<HttpResponseMessage> Send(HttpClient client, HttpMethod method, string path, object? body = null)
     {
         var token = await client.GetFromJsonAsync<JsonElement>("/api/auth/csrf");
         using var request = new HttpRequestMessage(method, path);

@@ -11,7 +11,8 @@ public record WorkerAssignmentsInput(Guid[]? WorkerIds);
 public record WorkOrderInput(Guid CustomerId, string? Number, string? Task, decimal EstimatedPrice,
     bool Approved = false, bool Active = true, Guid? Version = null);
 public record EntryInput(DateOnly Date, Guid CustomerId, string? Description, decimal Hours, Guid? Version = null,
-    TimeOnly? StartTime = null, TimeOnly? EndTime = null, decimal ExtraHours = 0, Guid? WorkOrderId = null);
+    TimeOnly? StartTime = null, TimeOnly? EndTime = null, decimal ExtraHours = 0, Guid? WorkOrderId = null,
+    bool? IsNonBillable = null);
 public record HoursCorrectionInput(decimal Hours, Guid Version);
 public record ControllerTimeUpdateInput(TimeOnly? StartTime, TimeOnly? EndTime, Guid Version);
 public record ControllerExtraUpdateInput(decimal ExtraHours, Guid Version);
@@ -29,7 +30,8 @@ public record WorkOrderView(Guid Id, Guid CustomerId, string CustomerName, strin
 public record EntryView(Guid Id, Guid UserId, string UserName, Guid CustomerId, string CustomerName,
     string CustomerAlias, bool CustomerActive, DateOnly Date, string Description, decimal Hours,
     TimeOnly? StartTime, TimeOnly? EndTime, decimal? CalculatedHours, decimal ExtraHours, Guid Version,
-    Guid? WorkOrderId = null, string? WorkOrderNumber = null, string? Task = null, decimal? EstimatedPrice = null);
+    Guid? WorkOrderId = null, string? WorkOrderNumber = null, string? Task = null, decimal? EstimatedPrice = null,
+    bool IsNonBillable = false);
 public record DailyWorkEntry(DateOnly Date, Guid UserId, string UserName, decimal Hours);
 public record DailyWorkSummary(DateOnly Date, Guid UserId, string UserName, decimal Hours);
 public record ReportRow(DateOnly Date, Guid UserId, Guid CustomerId, string Alias, string CustomerName,

@@ -43,6 +43,7 @@ export interface Entry {
   endTime: string | null;
   calculatedHours: number | null;
   extraHours: number;
+  isNonBillable: boolean;
   version: string;
   workOrderId?: string | null;
   workOrderNumber?: string | null;

@@ -78,6 +78,7 @@ public sealed class AppDb(DbContextOptions<AppDb> options) : DbContext(options)
             entity.Property(x => x.Hours).HasPrecision(4, 2);
             entity.Property(x => x.CalculatedHours).HasPrecision(4, 2);
             entity.Property(x => x.ExtraHours).HasPrecision(4, 2).HasDefaultValue(0m);
+            entity.Property(x => x.IsNonBillable).HasDefaultValue(false);
             entity.Property(x => x.Version).IsConcurrencyToken();
             entity.HasIndex(x => new { x.UserId, x.Date });
             entity.HasIndex(x => new { x.CustomerId, x.Date });

@@ -249,6 +249,8 @@ function Entries({ user, notify, administration }: { user: User; notify: Notify;
   const [userId, setUserId] = useState('');
   const [page, setPage] = useState(1);
   const [data, setData] = useState<EntryPage | null>(null);
+  const [nonBillableEntries, setNonBillableEntries] = useState<Entry[] | null>(null);
+  const [nonBillableError, setNonBillableError] = useState('');
   const [busy, setBusy] = useState(false);
   const [loadError, setLoadError] = useState('');
   const [editing, setEditing] = useState<Entry | null>(null);
@@ -326,6 +328,7 @@ function Entries({ user, notify, administration }: { user: User; notify: Notify;
   }
   const customerSummaryByDate = new Map<string, { customerId: string; alias: string; name: string; hours: number }[]>();
   for (const entry of data?.items ?? []) {
+    if (entry.isNonBillable) continue;
     const summaries = customerSummaryByDate.get(entry.date);
     const existing = summaries?.find(summary => summary.customerId === entry.customerId);
     if (existing) existing.hours = Math.round((existing.hours + entry.hours) * 100) / 100;
@@ -349,7 +352,7 @@ function Entries({ user, notify, administration }: { user: User; notify: Notify;
   useEffect(() => {
     let active = true;
     setBusy(true); setLoadError('');
-    const query = new URLSearchParams({ from: range.from, to: range.to, dateDirection });
+    const query = new URLSearchParams({ from: range.from, to: range.to, dateDirection, includeNonBillable: 'true' });
     if (customerId) query.set('customerId', customerId);
     if (administration && userId || controller && userId) query.set('userId', userId);
     else if (worker) query.set('userId', user.id);
@@ -374,6 +377,18 @@ function Entries({ user, notify, administration }: { user: User; notify: Notify;
   // Stránkování je dočasně vypnuté. Zachována je prázdná možnost obnovit page/pageSize.
   // }, [range, customerId, userId, page, dateDirection, revision, administration, controller, worker, user.id]);
   }, [range, customerId, userId, dateDirection, revision, administration, controller, worker, user.id]);
+
+  useEffect(() => {
+    if (!worker) return;
+    let active = true;
+    setNonBillableError('');
+    api<Entry[]>('/api/entries/non-billable').then(entries => {
+      if (active) setNonBillableEntries(entries);
+    }).catch(error => {
+      if (active) { setNonBillableEntries(null); setNonBillableError(message(error)); }
+    });
+    return () => { active = false; };
+  }, [worker, user.id, revision]);
 
   useEffect(() => {
     let active = true;
@@ -487,7 +502,20 @@ function Entries({ user, notify, administration }: { user: User; notify: Notify;
         </ul>}
       </div>
       {worker && <div className="card new-entry"><h2>Co jste dnes udělali?</h2><p>Zapište vykonanou práci, ať na nic nezapomenete.</p>
-        <button className="btn" onClick={() => { setEditing(null); setShowForm(true); }}>+ Přidat práci</button></div>}
+        <button className="btn" onClick={() => { setEditing(null); setShowForm(true); }}>+ Přidat práci</button>
+        {nonBillableError && <div className="non-billable-warning" role="alert">
+          Nepodařilo se načíst nevykázané estimace: {nonBillableError}{' '}
+          <button type="button" onClick={refresh}>Zkusit znovu</button>
+        </div>}
+        {nonBillableEntries && nonBillableEntries.length > 0 && <details className="non-billable-warning">
+          <summary>Máte {nonBillableEntries.length} {nonBillableEntries.length === 1 ? 'nevykázanou položku' :
+            nonBillableEntries.length < 5 ? 'nevykázané položky' : 'nevykázaných položek'}, protože se jedná o estimace.</summary>
+          <ul>{nonBillableEntries.map(entry => <li key={entry.id}>
+            <span>{formatDate(entry.date)} · {entry.customerAlias} · {entry.description} · {hours(entry.hours)} h</span>
+            <button type="button" onClick={() => { setEditing(entry); setShowForm(true); }}>Upravit</button>
+          </li>)}</ul>
+        </details>}
+      </div>}
     </section>
     {showForm && <EntryForm key={editing?.id ?? 'new'} entry={editing} customers={customers}
       knownDescriptions={knownDescriptions}
@@ -577,13 +605,13 @@ function Entries({ user, notify, administration }: { user: User; notify: Notify;
                         onSaved={() => { refresh(); notify('Změny byly uloženy.'); }}
                         onExtraSaved={() => { refresh(); notify('Extra hodiny byly uloženy.'); }}
                         onDelete={() => void remove(entry)} />
-                      : <tr key={entry.id}>
+                      : <tr key={entry.id} className={entry.isNonBillable ? 'non-billable-row' : undefined}>
                       <td><span className="badge" title={entry.customerName} aria-label={`${entry.customerAlias} – ${entry.customerName}`} tabIndex={0}>{entry.customerAlias}</span>
                         {entry.workOrderNumber &&
                           <small className="entry-order">{entry.workOrderNumber} · {entry.task}</small>}</td><td className="nowrap">{entry.startTime && entry.endTime
                         ? `${entry.startTime.slice(0, 5)}–${entry.endTime.slice(0, 5)}` : <span className="muted">Neuvedeno</span>}</td>
                       {showWorkerColumn && <td>{entry.userName}</td>}
-                      <td className="description">{entry.description}</td>
+                      <td className="description">{entry.description}<NonBillableLabel entry={entry} /></td>
                       <td className="numeric font-semibold">{entry.calculatedHours === null ? '—' : `${hours(entry.calculatedHours)} h`}</td>
                       <td className="numeric">{hours(entry.extraHours)} h</td><td />
                       <td className="numeric font-semibold">{hours(entry.hours)} h</td>
@@ -611,7 +639,7 @@ function Entries({ user, notify, administration }: { user: User; notify: Notify;
                     .reduce((total, summary) => total + summary.hours, 0);
                   const weekCustomerMap = new Map<string, { customerId: string; alias: string; name: string; hours: number }>();
                   for (const entry of data?.items ?? []) {
-                    if (entry.date < week.from || entry.date > week.to) continue;
+                    if (entry.isNonBillable || entry.date < week.from || entry.date > week.to) continue;
                     const existing = weekCustomerMap.get(entry.customerId);
                     if (existing) existing.hours = Math.round((existing.hours + entry.hours) * 100) / 100;
                     else weekCustomerMap.set(entry.customerId, {
@@ -677,13 +705,13 @@ function Entries({ user, notify, administration }: { user: User; notify: Notify;
                               onSaved={() => { refresh(); notify('Změny byly uloženy.'); }}
                               onExtraSaved={() => { refresh(); notify('Extra hodiny byly uloženy.'); }}
                               onDelete={() => void remove(entry)} />
-                            : <tr key={entry.id}>
+                            : <tr key={entry.id} className={entry.isNonBillable ? 'non-billable-row' : undefined}>
                               <td><span className="badge" title={entry.customerName} aria-label={`${entry.customerAlias} – ${entry.customerName}`} tabIndex={0}>{entry.customerAlias}</span>
                                 {entry.workOrderNumber &&
                                   <small className="entry-order">{entry.workOrderNumber} · {entry.task}</small>}</td>
                               <td className="nowrap">{entry.startTime && entry.endTime ? `${entry.startTime.slice(0, 5)}–${entry.endTime.slice(0, 5)}` : <span className="muted">Neuvedeno</span>}</td>
                               {showWorkerColumn && <td>{entry.userName}</td>}
-                              <td className="description">{entry.description}</td>
+                              <td className="description">{entry.description}<NonBillableLabel entry={entry} /></td>
                               <td className="numeric font-semibold">{entry.calculatedHours === null ? '—' : `${hours(entry.calculatedHours)} h`}</td>
                               <td className="numeric">{hours(entry.extraHours)} h</td><td />
                               <td className="numeric font-semibold">{hours(entry.hours)} h</td>
@@ -764,6 +792,10 @@ function DailyHoursIndicator({ summary, showWorker }: { summary: DailyWorkSummar
     </svg>
     <strong>{hours(summary.hours)} / 24 h</strong>
   </span>;
+}
+
+function NonBillableLabel({ entry }: { entry: Entry }) {
+  return entry.isNonBillable ? <span className="non-billable-label">Nefakturovat – nezapočítává se</span> : null;
 }
 
 function ControllerEntryRow({ entry, showWorker, onSaved, onExtraSaved }: {
@@ -850,7 +882,7 @@ function ControllerEntryRow({ entry, showWorker, onSaved, onExtraSaved }: {
   }
 
   return <>
-    <tr onKeyDown={handleKeyDown}>
+    <tr onKeyDown={handleKeyDown} className={entry.isNonBillable ? 'non-billable-row' : undefined}>
       <td><span className="badge" title={entry.customerName} aria-label={`${entry.customerAlias} – ${entry.customerName}`} tabIndex={0}>{entry.customerAlias}</span>
         {entry.workOrderNumber &&
           <small className="entry-order">{entry.workOrderNumber} · {entry.task}</small>}</td>
@@ -872,7 +904,7 @@ function ControllerEntryRow({ entry, showWorker, onSaved, onExtraSaved }: {
             ? `${entry.startTime.slice(0, 5)}–${entry.endTime.slice(0, 5)}` : 'Neuvedeno'}
         </button>}</td>
       {showWorker && <td>{entry.userName}</td>}
-      <td className="description">{entry.description}</td>
+      <td className="description">{entry.description}<NonBillableLabel entry={entry} /></td>
       <td className="numeric font-semibold">{(editingTime ? workedHours : entry.calculatedHours) === null
         ? '—' : `${hours(editingTime ? workedHours! : entry.calculatedHours!)} h`}</td>
       <td className="numeric">{editingExtra
@@ -912,6 +944,7 @@ function WorkerEntryRow({ entry, customers, deleting, onSaved, onExtraSaved, onD
   const [date, setDate] = useState(entry.date);
   const [customerId, setCustomerId] = useState(entry.customerId);
   const [description, setDescription] = useState(entry.description);
+  const [isNonBillable, setIsNonBillable] = useState(entry.isNonBillable);
   const [startTime, setStartTime] = useState(entry.startTime?.slice(0, 5) ?? '');
   const [endTime, setEndTime] = useState(entry.endTime?.slice(0, 5) ?? '');
   const [editingExtra, setEditingExtra] = useState(false);
@@ -939,7 +972,7 @@ function WorkerEntryRow({ entry, customers, deleting, onSaved, onExtraSaved, onD
     try {
       await api(`/api/entries/${entry.id}`, 'PUT', {
         date, customerId, description, hours: total, version: entry.version, startTime, endTime,
-        extraHours: entry.extraHours, workOrderId: entry.workOrderId,
+        extraHours: entry.extraHours, workOrderId: entry.workOrderId, isNonBillable,
       });
       setEditing(false);
       onSaved();
@@ -977,6 +1010,7 @@ function WorkerEntryRow({ entry, customers, deleting, onSaved, onExtraSaved, onD
     setDate(entry.date);
     setCustomerId(entry.customerId);
     setDescription(entry.description);
+    setIsNonBillable(entry.isNonBillable);
     setStartTime(entry.startTime?.slice(0, 5) ?? '');
     setEndTime(entry.endTime?.slice(0, 5) ?? '');
     setError('');
@@ -1007,7 +1041,7 @@ function WorkerEntryRow({ entry, customers, deleting, onSaved, onExtraSaved, onD
   }
 
   return <>
-    <tr onKeyDown={handleKeyDown}>
+    <tr onKeyDown={handleKeyDown} className={entry.isNonBillable ? 'non-billable-row' : undefined}>
       <td>{editing ? <>
         <select aria-label={`Zákazník, ${entry.description}`} value={customerId}
           onChange={event => setCustomerId(event.target.value)}>
@@ -1016,6 +1050,8 @@ function WorkerEntryRow({ entry, customers, deleting, onSaved, onExtraSaved, onD
               {customer.alias} · {customer.name}{!customer.active ? ' (neaktivní)' : ''}
             </option>)}
         </select>
+        <label className="inline-non-billable"><input type="checkbox" checked={isNonBillable}
+          onChange={event => setIsNonBillable(event.target.checked)} /> Nefakturovat</label>
         <input aria-label={`Datum práce, ${entry.description}`} type="date" min="2000-01-01" max={today()} value={date}
           onChange={event => setDate(event.target.value)} />
       </> : <><span className="badge" title={entry.customerName}
@@ -1037,7 +1073,7 @@ function WorkerEntryRow({ entry, customers, deleting, onSaved, onExtraSaved, onD
       <td className="description">{editing
         ? <textarea aria-label={`Popis práce, ${entry.description}`} rows={2} maxLength={2000} value={description}
           onChange={event => setDescription(event.target.value)} />
-        : entry.description}</td>
+        : entry.description}<NonBillableLabel entry={entry} /></td>
       <td className="numeric font-semibold">{duration === null ? '—' : `${hours(duration)} h`}</td>
       <td className="numeric">{editingExtra
         ? <span className="inline-extra-editor">
@@ -1059,7 +1095,7 @@ function WorkerEntryRow({ entry, customers, deleting, onSaved, onExtraSaved, onD
             onClick={() => void save()}>{busy ? 'Ukládání…' : 'Uložit'}</button>
           <button type="button" disabled={busy} onClick={cancel}>Zrušit</button>
         </> : <>
-          <button type="button" disabled={editingExtra} onClick={() => { setError(''); setEditing(true); }}>Upravit řádek</button>
+          <button type="button" disabled={editingExtra} onClick={() => { cancel(); setEditing(true); }}>Upravit řádek</button>
           <button type="button" className="danger-text" disabled={deleting} onClick={onDelete}>Smazat</button>
         </>}
       </div></td>
@@ -1074,6 +1110,7 @@ function EntryForm({ entry, customers, knownDescriptions, onClose, onSaved, noti
   onClose: () => void; onSaved: () => void; notify: Notify;
 }) {
   const [date, setDate] = useState(entry?.date ?? today());
+  const [isNonBillable, setIsNonBillable] = useState(entry?.isNonBillable ?? false);
   const [customerId, setCustomerId] = useState(entry?.customerId ?? '');
   const [description, setDescription] = useState(entry?.description ?? '');
   const [startTime, setStartTime] = useState(entry?.startTime?.slice(0, 5) ?? '');
@@ -1166,7 +1203,7 @@ function EntryForm({ entry, customers, knownDescriptions, onClose, onSaved, noti
     try {
       await api(entry ? `/api/entries/${entry.id}` : '/api/entries/', entry ? 'PUT' : 'POST',
         { date, customerId, description, hours: total, version: entry?.version, startTime, endTime,
-          extraHours: extra, workOrderId: entry?.workOrderId ?? null });
+          extraHours: extra, workOrderId: entry?.workOrderId ?? null, isNonBillable });
       notify(entry ? 'Změny byly uloženy.' : 'Práce byla zapsána.'); onSaved();
     } catch (error) { setError(message(error)); }
     finally { setBusy(false); }
@@ -1177,7 +1214,11 @@ function EntryForm({ entry, customers, knownDescriptions, onClose, onSaved, noti
     {!options.length && <p className="notice">Nejsou dostupní zákazníci. Požádejte administrátora o jejich přidání.</p>}
     <form onSubmit={submit}>
       <div className="filters">
-        <Field label="Datum práce"><input type="date" min="2000-01-01" max={today()} value={date} required onChange={e => setDate(e.target.value)} /></Field>
+        <div className="entry-date-and-billing">
+          <label className="entry-non-billable"><input type="checkbox" checked={isNonBillable}
+            onChange={event => setIsNonBillable(event.target.checked)} /> Nefakturovat</label>
+          <Field label="Datum práce"><input type="date" min="2000-01-01" max={today()} value={date} required onChange={e => setDate(e.target.value)} /></Field>
+        </div>
         <Field label="Zákazník"><select value={customerId} required onChange={e => setCustomerId(e.target.value)}>
           <option value="">Vyberte zákazníka</option>{options.map(c => <option key={c.id} value={c.id}>{c.alias} · {c.name}{!c.active ? ' (neaktivní, historická vazba)' : ''}</option>)}
         </select></Field>

@@ -64,6 +64,7 @@ public sealed class WorkEntry
     public TimeOnly? EndTime { get; set; }
     public decimal? CalculatedHours { get; set; }
     public decimal ExtraHours { get; set; }
+    public bool IsNonBillable { get; set; }
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
     public Guid Version { get; set; } = Guid.NewGuid();
 }

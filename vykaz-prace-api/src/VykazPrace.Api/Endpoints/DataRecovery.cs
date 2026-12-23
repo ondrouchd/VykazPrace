@@ -155,6 +155,7 @@ public static class DataRecoveryEndpoints
                 EndTime = entry.EndTime,
                 CalculatedHours = entry.CalculatedHours,
                 ExtraHours = entry.ExtraHours,
+                IsNonBillable = entry.IsNonBillable,
                 CreatedAt = entry.CreatedAt.UtcDateTime,
                 Version = entry.Version
             }));
@@ -188,7 +189,7 @@ public static class DataRecoveryEndpoints
             entries.Select(row => new RecoveryEntry(row.Id, row.UserId, row.CustomerId, row.Date, row.Description,
                 row.Hours, row.StartTime, row.EndTime, row.CalculatedHours, row.ExtraHours,
                 new DateTimeOffset(DateTime.SpecifyKind(row.CreatedAt, DateTimeKind.Utc)), row.Version,
-                row.WorkOrderId)).ToArray(),
+                row.WorkOrderId, row.IsNonBillable)).ToArray(),
             orders.Select(row => new RecoveryOrder(row.Id, row.CustomerId, row.Number, row.Task,
                 row.EstimatedPrice, row.Approved, row.Active,
                 new DateTimeOffset(DateTime.SpecifyKind(row.CreatedAt, DateTimeKind.Utc)), row.Version)).ToArray());

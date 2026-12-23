@@ -1,15 +1,25 @@
 using System.Security.Claims;
+using System.Linq.Expressions;
 using Microsoft.EntityFrameworkCore;
 
 namespace VykazPrace.Api;
 
 public static class WorkEntries
 {
+    private static readonly Expression<Func<WorkEntry, EntryView>> EntryProjection = entry =>
+        new EntryView(entry.Id, entry.UserId, entry.User.DisplayName, entry.CustomerId,
+            entry.Customer.Name, entry.Customer.Alias, entry.Customer.Active, entry.Date,
+            entry.Description, entry.Hours, entry.StartTime, entry.EndTime, entry.CalculatedHours,
+            entry.ExtraHours, entry.Version, entry.WorkOrderId,
+            entry.WorkOrder != null ? entry.WorkOrder.Number : null,
+            entry.WorkOrder != null ? entry.WorkOrder.Task : null,
+            entry.WorkOrder != null ? entry.WorkOrder.EstimatedPrice : null, entry.IsNonBillable);
+
     public static void MapWorkEntries(this WebApplication app)
     {
         var entries = app.MapGroup("/api/entries").RequireAuthorization();
         entries.MapGet("/", async (DateOnly? from, DateOnly? to, Guid? userId, Guid? customerId,
-            int? page, string? dateDirection, ClaimsPrincipal user, AppDb db, TimeProvider clock) =>
+            int? page, string? dateDirection, bool? includeNonBillable, ClaimsPrincipal user, AppDb db, TimeProvider clock) =>
         {
             var today = Validation.Today(clock);
             var start = from ?? new DateOnly(today.Year, today.Month, 1);
@@ -30,6 +40,7 @@ public static class WorkEntries
                     assignment.ControllerId == actorId && assignment.WorkerId == userId.Value))
                 return Results.Forbid();
             var query = db.Entries.AsNoTracking().Where(entry => entry.Date >= start && entry.Date <= end);
+            if (includeNonBillable != true) query = query.Where(entry => !entry.IsNonBillable);
             Guid? owner = isSuperAdmin ? userId : isWorker ? actorId : userId;
             if (isController)
                 query = query.Where(entry => db.ControllerWorkerAssignments.Any(assignment =>
@@ -37,7 +48,7 @@ public static class WorkEntries
             if (owner.HasValue) query = query.Where(entry => entry.UserId == owner);
             if (customerId.HasValue) query = query.Where(entry => entry.CustomerId == customerId);
             var count = await query.CountAsync();
-            var totalHours = await query.SumAsync(entry => entry.Hours);
+            var totalHours = await query.SumAsync(entry => entry.IsNonBillable ? 0m : entry.Hours);
             var customerSummaries = await query
                 .GroupBy(entry => new { entry.CustomerId, entry.Customer.Alias, entry.Customer.Name })
                 .Select(group => new
@@ -45,7 +56,7 @@ public static class WorkEntries
                     customerId = group.Key.CustomerId,
                     alias = group.Key.Alias,
                     name = group.Key.Name,
-                    totalHours = group.Sum(entry => entry.Hours),
+                    totalHours = group.Sum(entry => entry.IsNonBillable ? 0m : entry.Hours),
                     count = group.Count()
                 })
                 .OrderBy(summary => summary.alias)
@@ -55,19 +66,25 @@ public static class WorkEntries
                 .ThenBy(entry => entry.CreatedAt).ThenBy(entry => entry.Id)
                 // Stránkování je dočasně vypnuté a relevantní kód je ponechán níže pro budoucí použití.
                 // .Skip(((page ?? 1) - 1) * 100).Take(100)
-                .Select(entry => new EntryView(entry.Id, entry.UserId, entry.User.DisplayName, entry.CustomerId,
-                    entry.Customer.Name, entry.Customer.Alias, entry.Customer.Active, entry.Date,
-                    entry.Description, entry.Hours, entry.StartTime, entry.EndTime, entry.CalculatedHours,
-                    entry.ExtraHours, entry.Version, entry.WorkOrderId,
-                    entry.WorkOrder != null ? entry.WorkOrder.Number : null,
-                    entry.WorkOrder != null ? entry.WorkOrder.Task : null,
-                    entry.WorkOrder != null ? entry.WorkOrder.EstimatedPrice : null)).ToListAsync();
+                .Select(EntryProjection).ToListAsync();
             var dailyWorkSummaries = DailyWorkSummaryCalculator.Calculate(await query
-                .Select(entry => new DailyWorkEntry(entry.Date, entry.UserId, entry.User.DisplayName, entry.Hours))
+                .Select(entry => new DailyWorkEntry(entry.Date, entry.UserId, entry.User.DisplayName,
+                    entry.IsNonBillable ? 0m : entry.Hours))
                 .ToListAsync());
             return Results.Ok(new { items, count, totalHours, customerSummaries, dailyWorkSummaries,
                 // Stránkování je dočasně vypnuté; page/pageSize lze zachovat pro budoucí UI.
                 page = 1, pageSize = count });
+        });
+        entries.MapGet("/non-billable", async (ClaimsPrincipal user, AppDb db) =>
+        {
+            if (!user.IsInRole("Worker")) return Results.Forbid();
+            var actorId = user.UserId();
+            var items = await db.Entries.AsNoTracking()
+                .Where(entry => entry.UserId == actorId && entry.IsNonBillable)
+                .OrderByDescending(entry => entry.Date).ThenBy(entry => entry.StartTime)
+                .ThenBy(entry => entry.CreatedAt).ThenBy(entry => entry.Id)
+                .Select(EntryProjection).ToListAsync();
+            return Results.Ok(items);
         });
         entries.MapGet("/description-suggestions", async (string? query, ClaimsPrincipal user, AppDb db, TimeProvider clock) =>
         {
@@ -116,6 +133,7 @@ public static class WorkEntries
                 Id = Guid.NewGuid(), UserId = user.UserId(), CustomerId = input.CustomerId,
                 WorkOrderId = input.WorkOrderId,
                 Date = input.Date, Description = input.Description!.Trim(),
+                IsNonBillable = input.IsNonBillable ?? false,
                 StartTime = input.StartTime, EndTime = input.EndTime, ExtraHours = input.ExtraHours,
                 CalculatedHours = Validation.CalculatedHours(input.StartTime!.Value, input.EndTime!.Value),
                 Hours = Validation.CalculatedHours(input.StartTime.Value, input.EndTime.Value) + input.ExtraHours
@@ -157,6 +175,7 @@ public static class WorkEntries
             entry.CustomerId = input.CustomerId;
             entry.WorkOrderId = workOrderId;
             entry.Description = input.Description!.Trim();
+            entry.IsNonBillable = input.IsNonBillable ?? entry.IsNonBillable;
             var timeChanged = entry.StartTime != input.StartTime || entry.EndTime != input.EndTime;
             var extraChanged = entry.ExtraHours != input.ExtraHours;
             entry.ExtraHours = input.ExtraHours;

@@ -1,6 +1,68 @@
 import { expect, test } from '@playwright/test';
 import type { Entry, User } from '../../vykaz-prace-client/src/api';
 
+test('highlights estimates without counting them in day and week totals', async ({ page }) => {
+  const worker: User = {
+    id: 'worker-1', username: 'worker', displayName: 'Pracovník Jedna', role: 'Worker', active: true,
+  };
+  const common = {
+    userId: worker.id, userName: worker.displayName, customerId: 'customer',
+    customerName: 'Zákazník', customerAlias: 'G', customerActive: true, date: '2026-11-16',
+    startTime: '08:00:00', endTime: '09:00:00', calculatedHours: 1, extraHours: 0,
+  };
+  const items: Entry[] = [
+    { ...common, id: 'work', version: 'work', description: 'Běžná práce', hours: 1, isNonBillable: false },
+    { ...common, id: 'estimate', version: 'estimate', description: 'Nacenění', hours: 3, isNonBillable: true },
+    { ...common, id: 'other', version: 'other', customerId: 'other', customerAlias: 'F',
+      description: 'Další estimace', hours: 2, isNonBillable: true },
+  ];
+  await page.route('**/api/**', async route => {
+    const url = new URL(route.request().url());
+    if (url.pathname === '/api/auth/me') await route.fulfill({ json: worker });
+    else if (url.pathname === '/api/auth/photo') await route.fulfill({ status: 404 });
+    else if (url.pathname === '/api/customers') await route.fulfill({ json: [
+      { id: 'customer', name: 'Zákazník', alias: 'G', officialName: null, active: true },
+      { id: 'other', name: 'Jiný zákazník', alias: 'F', officialName: null, active: true },
+    ] });
+    else if (url.pathname === '/api/entries/non-billable')
+      await route.fulfill({ json: items.filter(item => item.isNonBillable) });
+    else if (url.pathname === '/api/entries/') {
+      const visible = url.searchParams.get('includeNonBillable') === 'true'
+        ? items : items.filter(item => !item.isNonBillable);
+      await route.fulfill({ json: {
+        items: visible, count: visible.length, page: 1, pageSize: visible.length, totalHours: 1,
+        customerSummaries: [
+          { customerId: 'customer', alias: 'G', name: 'Zákazník', totalHours: 1,
+            count: visible.filter(item => item.customerId === 'customer').length },
+          ...(visible.length === items.length
+            ? [{ customerId: 'other', alias: 'F', name: 'Jiný zákazník', totalHours: 0, count: 1 }] : []),
+        ],
+        dailyWorkSummaries: [{ date: '2026-11-16', userId: worker.id, userName: worker.displayName, hours: 1 }],
+      } });
+    } else throw new Error(`Unexpected API request: ${url.pathname}`);
+  });
+  await page.goto('/');
+  await expect(page.locator('.stat').first().locator('strong').first()).toContainText('1');
+  await expect(page.locator('.month-group-toggle')).toContainText('Celkem v měsíci: 1 h');
+  const day = page.locator('.date-group-toggle');
+  await expect(day.locator('.daily-customer-summaries')).toHaveText('G – 1 h');
+  await expect(day.locator('.daily-hours-indicator')).toContainText('1 / 24 h');
+  await expect(day.locator('.date-group-count')).toContainText('3 záznamy');
+  await day.click();
+  const estimate = page.locator('tr').filter({ hasText: 'Nacenění' });
+  const work = page.locator('tr').filter({ hasText: 'Běžná práce' });
+  await expect(estimate).toHaveClass(/non-billable-row/);
+  await expect(estimate).toContainText('Nefakturovat – nezapočítává se');
+  const estimateColor = await estimate.locator('td').first().evaluate(element => getComputedStyle(element).backgroundColor);
+  const workColor = await work.locator('td').first().evaluate(element => getComputedStyle(element).backgroundColor);
+  expect(estimateColor).not.toBe(workColor);
+  await page.getByRole('button', { name: 'Podle týdnů', exact: true }).click();
+  const week = page.locator('.week-group-row');
+  await expect(week).toContainText('Celkem v týdnu: 1 h');
+  await expect(week.locator('.daily-customer-summary')).toHaveText(['G – 1 h']);
+  await expect(page.locator('tr').filter({ hasText: 'Nacenění' })).toHaveClass(/non-billable-row/);
+});
+
 for (const role of ['Worker', 'Controller'] as const) {
   test(`overview controls and compact rows for ${role}`, async ({ page }) => {
     const workers: User[] = [{ id: 'worker-1', username: 'worker', displayName: 'Pracovník Jedna', role: 'Worker', active: true }];
@@ -14,7 +76,7 @@ for (const role of ['Worker', 'Controller'] as const) {
       ...entry, userId: workers[0].id, userName: workers[0].displayName,
       customerId: 'customer', customerName: 'Český zákazník', customerAlias: 'G',
       customerActive: true, hours: role === 'Worker' && entry.id === 'early' ? 6.5 : 1,
-      calculatedHours: 1, extraHours: 0, version: entry.id,
+      calculatedHours: 1, extraHours: 0, isNonBillable: false, version: entry.id,
       workOrderId: entry.id === 'early' ? 'existing-order' : null,
     }));
     await page.route('**/api/**', async route => {
@@ -30,6 +92,7 @@ for (const role of ['Worker', 'Controller'] as const) {
         { id: 'customer', name: 'Český zákazník', alias: 'G', officialName: null, active: true },
       ];
       else if (url.pathname === '/api/orders') body = [];
+      else if (url.pathname === '/api/entries/non-billable') body = [];
       else if (url.pathname === '/api/controller/workers') body = workers;
       else if (url.pathname === '/api/entries/') body = {
         items, count: items.length, page: 1, pageSize: 100, totalHours: 3, customerSummaries: [],
@@ -240,16 +303,16 @@ test('keeps customer alias summaries ordered by stable customer ID', async ({ pa
   const items: Entry[] = [
     { id: 'g-day1', date: '2026-11-16', customerId: customerG, customerAlias: 'G', customerName: 'G-name', customerActive: true,
       userId: worker.id, userName: worker.displayName, description: 'G práce', hours: 2,
-      calculatedHours: 2, extraHours: 0, startTime: '08:00:00', endTime: '10:00:00', version: 'g-day1' },
+      calculatedHours: 2, extraHours: 0, isNonBillable: false, startTime: '08:00:00', endTime: '10:00:00', version: 'g-day1' },
     { id: 'f-day1', date: '2026-11-16', customerId: customerF, customerAlias: 'F', customerName: 'F-name', customerActive: true,
       userId: worker.id, userName: worker.displayName, description: 'F práce', hours: 3,
-      calculatedHours: 3, extraHours: 0, startTime: '10:00:00', endTime: '13:00:00', version: 'f-day1' },
+      calculatedHours: 3, extraHours: 0, isNonBillable: false, startTime: '10:00:00', endTime: '13:00:00', version: 'f-day1' },
     { id: 'g-day2', date: '2026-11-15', customerId: customerG, customerAlias: 'G', customerName: 'G-name', customerActive: true,
       userId: worker.id, userName: worker.displayName, description: 'G práce 2', hours: 1,
-      calculatedHours: 1, extraHours: 0, startTime: '08:00:00', endTime: '09:00:00', version: 'g-day2' },
+      calculatedHours: 1, extraHours: 0, isNonBillable: false, startTime: '08:00:00', endTime: '09:00:00', version: 'g-day2' },
     { id: 'f-day2', date: '2026-11-15', customerId: customerF, customerAlias: 'F', customerName: 'F-name', customerActive: true,
       userId: worker.id, userName: worker.displayName, description: 'F práce 2', hours: 4,
-      calculatedHours: 4, extraHours: 0, startTime: '09:00:00', endTime: '13:00:00', version: 'f-day2' },
+      calculatedHours: 4, extraHours: 0, isNonBillable: false, startTime: '09:00:00', endTime: '13:00:00', version: 'f-day2' },
   ];
   await page.route('**/api/**', async route => {
     const url = new URL(route.request().url());
@@ -261,6 +324,7 @@ test('keeps customer alias summaries ordered by stable customer ID', async ({ pa
       { id: customerF, name: 'F-name', officialName: null, alias: 'F', active: true },
     ] });
     else if (url.pathname === '/api/orders') await route.fulfill({ json: [] });
+    else if (url.pathname === '/api/entries/non-billable') await route.fulfill({ json: [] });
     else if (url.pathname === '/api/entries/') await route.fulfill({ json: {
       items, count: 4, page: 1, pageSize: 4, totalHours: 10, customerSummaries: [],
       dailyWorkSummaries: [
@@ -289,10 +353,10 @@ test('switches to collapsible Monday-Sunday weeks across month boundary', async 
   const items: Entry[] = [
     { id: 'dec31', date: '2026-12-31', customerId: 'customer', customerAlias: 'G', customerName: 'Český zákazník',
       customerActive: true, userId: worker.id, userName: worker.displayName, description: 'Silvestrovská práce',
-      hours: 2, calculatedHours: 2, extraHours: 0, startTime: '08:00:00', endTime: '10:00:00', version: 'dec31' },
+      hours: 2, calculatedHours: 2, extraHours: 0, isNonBillable: false, startTime: '08:00:00', endTime: '10:00:00', version: 'dec31' },
     { id: 'jan3', date: '2027-01-03', customerId: 'customer', customerAlias: 'G', customerName: 'Český zákazník',
       customerActive: true, userId: worker.id, userName: worker.displayName, description: 'Novoroční práce',
-      hours: 1, calculatedHours: 1, extraHours: 0, startTime: '08:00:00', endTime: '09:00:00', version: 'jan3' },
+      hours: 1, calculatedHours: 1, extraHours: 0, isNonBillable: false, startTime: '08:00:00', endTime: '09:00:00', version: 'jan3' },
   ];
   await page.route('**/api/**', async route => {
     const url = new URL(route.request().url());
@@ -303,6 +367,7 @@ test('switches to collapsible Monday-Sunday weeks across month boundary', async 
       { id: 'customer', name: 'Český zákazník', officialName: null, alias: 'G', active: true },
     ] });
     else if (url.pathname === '/api/orders') await route.fulfill({ json: [] });
+    else if (url.pathname === '/api/entries/non-billable') await route.fulfill({ json: [] });
     else if (url.pathname === '/api/entries/') await route.fulfill({ json: {
       items, count: 2, page: 1, pageSize: 2, totalHours: 3, customerSummaries: [],
       dailyWorkSummaries: [
@@ -344,7 +409,7 @@ test('shows all entries from one month without pagination', async ({ page }) => 
     customerId: 'customer', customerName: 'Český zákazník', customerAlias: 'G',
     customerActive: true, date: index === 100 ? '2026-11-01' : '2026-11-16',
     startTime: '08:00:00', endTime: '09:00:00', description: `Práce ${index}`,
-    hours: 1, calculatedHours: 1, extraHours: 0, version: `version-${index}`,
+    hours: 1, calculatedHours: 1, extraHours: 0, isNonBillable: false, version: `version-${index}`,
   }));
   await page.route('**/api/**', async route => {
     const url = new URL(route.request().url());
@@ -357,6 +422,8 @@ test('shows all entries from one month without pagination', async ({ page }) => 
     } else if (url.pathname === '/api/customers') {
       await route.fulfill({ json: [] });
     } else if (url.pathname === '/api/orders') {
+      await route.fulfill({ json: [] });
+    } else if (url.pathname === '/api/entries/non-billable') {
       await route.fulfill({ json: [] });
     } else if (url.pathname === '/api/entries/') {
       expect(url.searchParams.has('page')).toBe(false);

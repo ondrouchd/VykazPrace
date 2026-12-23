@@ -153,6 +153,11 @@ namespace VykazPrace.Api.Migrations
                         .HasPrecision(4, 2)
                         .HasColumnType("numeric(4,2)");
 
+                    b.Property<bool>("IsNonBillable")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false);
+
                     b.Property<TimeOnly?>("StartTime")
                         .HasColumnType("time without time zone");
 
