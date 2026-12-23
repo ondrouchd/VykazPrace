@@ -1,0 +1,14 @@
+FROM --platform=$BUILDPLATFORM node:22-alpine AS build
+WORKDIR /src/vykaz-prace-client
+COPY vykaz-prace-client/package*.json ./
+RUN npm ci --no-fund
+COPY vykaz-prace-client/ ./
+WORKDIR /src/vykaz-prace-admin
+COPY vykaz-prace-admin/package*.json ./
+RUN npm ci --no-fund
+COPY vykaz-prace-admin/ ./
+RUN npm run build
+
+FROM caddy:2-alpine
+COPY Docker/Caddyfile /etc/caddy/Caddyfile
+COPY --from=build /src/vykaz-prace-admin/dist /srv

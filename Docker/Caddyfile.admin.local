@@ -1,0 +1,48 @@
+{
+	admin off
+	default_sni 127.0.0.1
+}
+
+http://127.0.0.1:8081 {
+	handle /health {
+		reverse_proxy api:8080
+	}
+	respond 404
+}
+
+(admin) {
+	encode zstd gzip
+	header {
+		X-Content-Type-Options nosniff
+		Referrer-Policy same-origin
+		X-Frame-Options DENY
+		Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self' data: blob:; font-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
+	}
+	handle /api/* {
+		reverse_proxy api:8080 {
+			header_up Cookie "(^|;[ ]*)vykaz-auth=" "${1}vykaz-worker-auth="
+			header_up Cookie "(^|;[ ]*)vykaz-csrf=" "${1}vykaz-worker-csrf="
+			header_up Cookie "(^|;[ ]*)vykaz-admin-auth=" "${1}vykaz-auth="
+			header_up Cookie "(^|;[ ]*)vykaz-admin-csrf=" "${1}vykaz-csrf="
+			header_down Set-Cookie "^vykaz-auth=" "vykaz-admin-auth="
+			header_down Set-Cookie "^vykaz-csrf=" "vykaz-admin-csrf="
+		}
+	}
+	handle /health {
+		reverse_proxy api:8080
+	}
+	handle {
+		root * /srv
+		try_files {path} /index.html
+		file_server
+	}
+}
+
+http://admin.localhost {
+	import admin
+}
+
+127.0.0.1 {
+	tls internal
+	import admin
+}

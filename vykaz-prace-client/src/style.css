@@ -1,0 +1,153 @@
+@import "tailwindcss";
+
+@layer base {
+  body { @apply m-0 bg-slate-50 text-slate-800 antialiased; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; }
+  h1 { @apply text-3xl font-bold tracking-tight; }
+  h2 { @apply mb-3 text-lg font-semibold tracking-tight; }
+  h3 { @apply font-semibold; }
+  button { @apply cursor-pointer transition-colors; }
+  button:disabled { @apply cursor-not-allowed opacity-50; }
+  button:focus-visible, a:focus-visible { @apply outline-2 outline-offset-2 outline-teal-600; }
+  input:not([type="checkbox"]), select, textarea { @apply w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-800 outline-none transition focus:border-teal-600 focus:ring-2 focus:ring-teal-100; }
+  input[type="checkbox"] { @apply accent-teal-700; }
+  textarea { @apply resize-y; }
+  table { @apply w-full text-left text-sm; }
+  th { @apply border-b border-slate-200 bg-slate-50 px-3 py-3 text-xs font-semibold uppercase tracking-wide text-slate-500; }
+  td { @apply border-b border-slate-100 px-3 py-4 align-top; }
+}
+
+@layer components {
+  .app-shell { @apply min-h-screen lg:grid lg:grid-cols-[250px_1fr]; }
+  .sidebar { @apply flex flex-col gap-8 bg-[#102a36] p-6 text-slate-100 lg:sticky lg:top-0 lg:h-screen; }
+  .brand { @apply flex items-center gap-3 text-lg font-bold; }
+  .brand small { @apply mt-1 block text-[10px] font-normal text-slate-400; }
+  .brand-icon { @apply inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-teal-400 text-xl font-black text-[#102a36]; }
+  .brand-icon.brand-photo { @apply overflow-hidden rounded-full bg-transparent; }
+  .brand-icon.brand-photo img { @apply h-full w-full object-cover; }
+  .sidebar nav { @apply flex flex-wrap gap-2 lg:flex-col; }
+  .sidebar nav button { @apply rounded-lg px-4 py-3 text-left text-sm text-slate-300 hover:bg-white/10; }
+  .sidebar nav button.selected { @apply bg-teal-400/15 font-semibold text-teal-200; }
+  .profile { @apply mt-auto hidden flex-col gap-1 border-t border-white/10 pt-5 text-sm lg:flex; }
+  .profile span { @apply text-xs text-slate-400; }
+  .profile button { @apply mt-3 self-start text-teal-200 hover:text-white; }
+  .account-settings { @apply grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]; }
+  .account-photo-card { @apply flex max-w-lg flex-col items-start gap-3; }
+  .account-photo-preview { @apply flex h-28 w-28 items-center justify-center overflow-hidden rounded-full bg-teal-100 text-3xl font-semibold text-teal-800; }
+  .account-photo-preview img { @apply h-full w-full object-cover; }
+  .account-photo-card .field { @apply w-full; }
+  main { @apply min-w-0 px-4 py-7 md:px-8 lg:px-10 lg:py-9; }
+  .page-header { @apply mb-8 flex items-center justify-between gap-3; }
+  .eyebrow { @apply mb-2 text-[10px] font-bold tracking-[0.2em] text-teal-700; }
+  .today { @apply hidden text-sm text-slate-500 sm:block; }
+  .card { @apply mb-5 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm md:p-6; }
+  .overview { @apply grid gap-5 md:grid-cols-2 xl:grid-cols-[1fr_1fr_1.4fr]; }
+  .stat > span { @apply text-sm font-medium text-slate-500; }
+  .stat > strong { @apply my-3 block text-4xl font-bold tracking-tight text-[#102a36]; }
+  .stat > strong small { @apply text-xl font-normal text-slate-400; }
+  .stat p { @apply text-xs text-slate-400; }
+  .stat-breakdown { @apply mt-4 flex flex-col gap-2 border-t border-slate-100 pt-3; }
+  .customer-summary { @apply flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 text-xs text-slate-600; }
+  .customer-summary > span { @apply min-w-0 flex-1 break-words; }
+  .customer-summary > strong { @apply shrink-0 text-right font-semibold tabular-nums text-slate-700; }
+  .new-entry { @apply bg-teal-50/60; }
+  .new-entry p { @apply mb-4 text-sm text-slate-500; }
+  .btn { @apply inline-flex items-center justify-center rounded-lg border border-teal-700 bg-teal-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-teal-800; }
+  .btn-secondary { @apply inline-flex items-center justify-center rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50; }
+  .btn-danger { @apply inline-flex items-center justify-center rounded-lg border border-rose-700 bg-rose-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-rose-800; }
+  .field { @apply mb-4 block min-w-0; }
+  .field > label { @apply mb-1.5 block text-xs font-semibold text-slate-600; }
+  .filters { @apply grid gap-x-4 sm:grid-cols-2 xl:grid-cols-4; }
+  .section-heading { @apply mb-4 flex flex-wrap items-center justify-between gap-2; }
+  .section-heading h2 { @apply mb-0; }
+  .view-mode-switch { @apply inline-flex items-center rounded-lg border border-slate-200 bg-slate-50 p-1; }
+  .view-mode-switch button { @apply rounded-md px-3 py-1.5 text-xs font-semibold text-slate-600 hover:bg-white hover:text-slate-800; }
+  .view-mode-switch button.selected { @apply bg-white text-teal-800 shadow-sm; }
+  .muted { @apply mb-4 text-sm leading-relaxed text-slate-500; }
+  .notice { @apply mb-5 flex items-center justify-between gap-3 rounded-xl border border-teal-200 bg-teal-50 p-4 text-sm text-teal-900; }
+  .notice.error { @apply border-rose-200 bg-rose-50 text-rose-800; }
+  .notice > button { @apply px-2 text-xl; }
+  .table-scroll { @apply -mx-2 overflow-x-auto; }
+  .overview-controls { @apply flex items-center justify-end gap-1; }
+  .overview-icon { @apply inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-slate-600 hover:bg-slate-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700; }
+  .overview-icon svg { @apply h-4 w-4; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .date-group-row > th { @apply border-b border-slate-200 bg-slate-100 p-0 text-left normal-case tracking-normal; }
+  .date-group-toggle { @apply flex w-full flex-wrap items-center justify-between gap-x-4 gap-y-2 px-3 py-3 text-left text-sm font-semibold text-slate-700 hover:bg-slate-200; }
+  .month-group-row > th { @apply border-b border-slate-300 bg-slate-200 p-0 text-left text-sm font-bold text-slate-800; }
+  .month-group-toggle { @apply flex w-full flex-wrap items-center justify-between gap-2 px-3 py-2 text-left hover:bg-slate-300 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-teal-700; }
+  .month-group-name { @apply inline-flex items-center gap-2 capitalize; }
+  .month-group-name > span { @apply inline-flex h-5 w-5 items-center justify-center rounded border border-slate-400 text-xs leading-none; }
+  .month-group-toggle > strong { @apply font-semibold tabular-nums; }
+  .week-group-summary { @apply flex flex-wrap items-center justify-end gap-1.5; }
+  .week-group-summary > strong { @apply ml-1 font-semibold tabular-nums; }
+  .date-group-meta { @apply flex flex-wrap items-center justify-end gap-x-4 gap-y-1; }
+  .daily-work-summaries { @apply flex flex-wrap items-center justify-end gap-x-3 gap-y-2; }
+  .daily-customer-summaries { @apply flex flex-wrap items-center justify-end gap-1.5; }
+  .daily-customer-summary { @apply inline-flex items-center rounded-full border border-slate-200 bg-white px-2 py-1 text-xs font-medium tabular-nums text-slate-600; }
+  .daily-hours-indicator { @apply inline-flex items-center gap-1.5 rounded-full px-2 py-1 text-xs tabular-nums; color: #15803d; background: #f0fdf4; }
+  .daily-hours-indicator[data-state="amber"] { color: #a16207; background: #fefce8; }
+  .daily-hours-indicator[data-state="red"] { color: #b91c1c; background: #fef2f2; }
+  .daily-hours-worker { @apply max-w-32 truncate font-medium; }
+  .daily-hours-indicator > strong { @apply font-semibold; }
+  .daily-hours-dial { @apply h-6 w-6 shrink-0; }
+  .daily-hours-dial-track, .daily-hours-dial-progress { fill: none; stroke-width: 3.2; }
+  .daily-hours-dial-track { stroke: #cbd5e1; }
+  .daily-hours-dial-progress { stroke: currentColor; stroke-linecap: round; transform: rotate(-90deg); transform-origin: center; }
+  .date-group-count { @apply flex shrink-0 items-center gap-3 text-xs font-medium text-slate-500; }
+  .numeric { @apply text-right tabular-nums; }
+  .nowrap { @apply whitespace-nowrap; }
+  .badge { @apply inline-flex rounded-md bg-teal-50 px-2 py-1 text-xs font-bold text-teal-800; }
+  .customer-name { @apply mt-1 block max-w-40 text-xs text-slate-400; }
+  .entry-order { @apply mt-1 block max-w-52 break-words text-xs leading-snug text-slate-500; }
+  .description { @apply min-w-48 max-w-xl whitespace-pre-wrap break-words leading-relaxed; overflow-wrap: anywhere; }
+  .row-actions { @apply flex flex-wrap items-center gap-3 text-xs font-medium text-teal-700; }
+  .inline-time-editor { @apply inline-flex items-center gap-1; }
+  .inline-time-editor input { @apply w-28 rounded border border-slate-300 px-1 py-1 text-sm; }
+  .inline-time-button { @apply inline-flex rounded px-1 py-1 text-left text-teal-800 underline decoration-dotted underline-offset-2 hover:bg-teal-50; }
+  .inline-extra { @apply inline-flex items-center gap-1 whitespace-nowrap text-xs font-medium; }
+  .inline-extra input { @apply w-20 rounded border border-slate-300 px-1.5 py-1 text-sm font-normal; }
+  .inline-extra-editor { @apply inline-flex max-w-full flex-wrap items-center justify-end gap-1; }
+  .inline-extra-editor input { @apply w-20 rounded border border-slate-300 px-1.5 py-1 text-sm font-normal; }
+  .inline-extra-editor button { @apply rounded px-1.5 py-1 text-xs font-medium text-teal-700 hover:bg-teal-50 disabled:opacity-50; }
+  .inline-extra-button { @apply rounded px-1.5 py-1 text-teal-800 underline decoration-dotted underline-offset-2 hover:bg-teal-50 disabled:no-underline disabled:text-slate-500; }
+  .inline-edit-error > td { @apply bg-rose-50 px-3 py-2 text-sm text-rose-800; }
+  .danger-text { @apply text-rose-600 hover:text-rose-800; }
+  .empty { @apply py-12 text-center text-sm text-slate-500; }
+  .empty p { @apply mt-2; }
+  .pagination { @apply mt-5 flex items-center justify-between gap-3 text-sm text-slate-500; }
+  .export-card { @apply flex flex-wrap items-end gap-5; }
+  .export-card > div:first-child { @apply min-w-48 flex-1; }
+  .export-card p, .export-card .field { @apply mb-0; }
+  .report-actions { @apply flex min-w-0 flex-[1_1_100%] flex-col gap-2; }
+  .report-option { @apply flex flex-wrap items-center gap-2; }
+  .report-option > span { @apply min-w-0 flex-1 text-sm text-slate-700; }
+  .entry-form { @apply border-teal-300; }
+  .description-autocomplete { @apply relative; }
+  .description-autocomplete textarea { @apply mb-1; }
+  .description-suggestions { @apply absolute z-10 mt-1 max-h-56 w-full overflow-y-auto rounded-lg border border-slate-200 bg-white p-1 shadow-lg; }
+  .description-suggestions button { @apply block w-full rounded-md px-3 py-2 text-left text-sm text-slate-700 hover:bg-teal-50; }
+  .description-suggestions button.active { @apply bg-teal-50 text-teal-900; }
+  .suggestion-status { @apply mb-1 flex flex-wrap items-baseline gap-2 text-xs text-slate-500; }
+  .suggestion-status button { @apply font-medium text-teal-700 underline; }
+  .admin-grid { @apply grid items-start gap-5 xl:grid-cols-[minmax(280px,380px)_1fr]; }
+  .recovery-warning { @apply my-5 rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm leading-relaxed text-amber-950; }
+  .recovery-actions { @apply flex flex-wrap gap-3; }
+  .recovery-counts { @apply mt-5 grid gap-2 rounded-xl bg-slate-50 p-4 text-sm text-slate-700 sm:grid-cols-2; }
+  .recovery-counts > strong { @apply sm:col-span-2; }
+  .checkbox { @apply my-4 flex items-center gap-2 text-sm; }
+  .list-row { @apply flex flex-wrap items-center gap-3 border-b border-slate-100 py-4 text-sm last:border-0; }
+  .list-row small { @apply mt-1 block text-xs text-slate-500; }
+  .login-shell { @apply flex min-h-screen flex-col items-center justify-center gap-12 bg-[#102a36] px-5 py-12 lg:flex-row lg:gap-24; }
+  .login-intro { @apply max-w-md text-slate-100; }
+  .login-intro h1 { @apply my-5 text-4xl leading-tight lg:text-5xl; }
+  .login-intro .eyebrow { @apply mt-8 text-teal-300; }
+  .login-intro > p:last-child { @apply leading-relaxed text-slate-400; }
+  .login-card { @apply mb-0 w-full max-w-sm p-8; }
+  .login-card .btn { @apply mb-5 w-full; }
+  .loading { @apply flex min-h-screen items-center justify-center text-teal-800; }
+}
+
+@media (max-width: 1023px) {
+  .sidebar { gap: 1rem; }
+  .profile { display: flex; flex-direction: row; align-items: center; flex-wrap: wrap; padding-top: 0.75rem; }
+  .profile button { margin: 0 0 0 auto; }
+}

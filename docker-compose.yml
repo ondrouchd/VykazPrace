@@ -1,0 +1,121 @@
+name: vykazprace
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+services:
+  db:
+    logging: *default-logging
+    build:
+      context: .
+      dockerfile: Docker/Dockerfile-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: worklog
+      POSTGRES_USER: worklog
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env}
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    networks:
+      - database
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U worklog -d worklog"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    security_opt:
+      - no-new-privileges:true
+  api:
+    logging: *default-logging
+    build:
+      context: .
+      dockerfile: Docker/Dockerfile-api
+    restart: unless-stopped
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      ConnectionStrings__Database: Host=db;Database=worklog;Username=worklog;Password=${DB_PASSWORD:?Set DB_PASSWORD};GSS Encryption Mode=Disable
+      Bootstrap__Username: ${ADMIN_USERNAME:?Set ADMIN_USERNAME}
+      Bootstrap__Password: ${ADMIN_PASSWORD:?Set ADMIN_PASSWORD}
+      Company__Name: ${COMPANY_NAME:-Vaše firma}
+      DataProtection__Path: /app/data/keys
+      DataRecovery__BackupPath: /app/data/backups
+      ReverseProxy__Network: ${APP_NETWORK_CIDR:-172.29.170.0/24}
+      Logging__LogLevel__Microsoft.EntityFrameworkCore.Database.Command: Warning
+    depends_on:
+      db:
+        condition: service_healthy
+    volumes:
+      - auth-keys:/app/data/keys
+      - recovery-backups:/app/data/backups
+    networks:
+      - database
+      - application
+    security_opt:
+      - no-new-privileges:true
+  admin:
+    logging: *default-logging
+    build:
+      context: .
+      dockerfile: Docker/Dockerfile-admin
+    restart: unless-stopped
+    environment:
+      APP_HOST: ${ADMIN_HOST:?Set ADMIN_HOST to a hostname different from APP_HOST}
+      APP_URL: https://${ADMIN_HOST}:8443
+    ports:
+      - "${LAN_IP:?Set LAN_IP}:8443:443"
+    depends_on:
+      - api
+    volumes:
+      - admin-caddy-data:/data
+      - admin-caddy-config:/config
+    networks:
+      - application
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8081/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+    security_opt:
+      - no-new-privileges:true
+  web:
+    logging: *default-logging
+    build:
+      context: .
+      dockerfile: Docker/Dockerfile-client
+    restart: unless-stopped
+    environment:
+      APP_HOST: ${APP_HOST:?Set APP_HOST}
+      APP_URL: https://${APP_HOST}
+    ports:
+      - "${LAN_IP:?Set LAN_IP}:80:80"
+      - "${LAN_IP:?Set LAN_IP}:443:443"
+    depends_on:
+      - api
+    volumes:
+      - caddy-data:/data
+      - caddy-config:/config
+    networks:
+      - application
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8081/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+    security_opt:
+      - no-new-privileges:true
+volumes:
+  postgres-data:
+  auth-keys:
+  recovery-backups:
+  caddy-data:
+  caddy-config:
+  admin-caddy-data:
+  admin-caddy-config:
+networks:
+  database:
+    internal: true
+  application:
+    ipam:
+      config:
+        - subnet: ${APP_NETWORK_CIDR:-172.29.170.0/24}

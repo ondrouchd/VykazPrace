@@ -1,0 +1,30 @@
+name: Verify and deploy on Raspberry Pi
+on:
+  workflow_dispatch:
+    inputs:
+      deploy:
+        description: Deploy after verification (requires LAN production environment approval)
+        type: boolean
+        default: false
+permissions:
+  contents: read
+concurrency:
+  group: vykazprace-pi
+  cancel-in-progress: false
+jobs:
+  verify:
+    if: github.ref == 'refs/heads/main'
+    uses: ./.github/workflows/verify.yaml
+  deploy:
+    if: inputs.deploy && github.ref == 'refs/heads/main'
+    needs: verify
+    environment: lan-production
+    runs-on: [self-hosted, Linux, ARM64, vykazprace]
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Deploy trusted main branch
+        shell: pwsh
+        run: ./Pipeline/Deploy.ps1

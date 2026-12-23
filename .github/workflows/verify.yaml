@@ -1,0 +1,22 @@
+name: Reusable verification
+on:
+  workflow_call:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: [self-hosted, Linux, ARM64, vykazprace]
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Backend build, unit and PostgreSQL integration tests
+        run: ./Pipeline/Test-Backend.ps1
+      - name: Client build and unit tests
+        run: ./Pipeline/Test-Client.ps1
+      - name: Docker HTTPS end-to-end verification
+        run: ./Pipeline/Test-End2End.ps1

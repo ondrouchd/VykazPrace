@@ -1,0 +1,11 @@
+services:
+  admin:
+    environment:
+      APP_URL: https://127.0.0.1:${SMOKE_ADMIN_PORT:-19443}
+    ports: !override
+      - "127.0.0.1:${SMOKE_ADMIN_PORT:-19443}:443"
+  web:
+    environment:
+      APP_URL: https://localhost:${SMOKE_WORKER_PORT:-18443}
+    ports: !override
+      - "127.0.0.1:${SMOKE_WORKER_PORT:-18443}:443"

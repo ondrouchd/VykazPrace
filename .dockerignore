@@ -1,0 +1,14 @@
+**/node_modules
+**/bin
+**/obj
+**/dist
+**/TestResults
+.git
+.env
+**/runtime-data
+**/test-results
+**/playwright-report
+backups
+vykazprace-root.crt
+vykazprace-admin-root.crt
+End2EndTesting/runtime

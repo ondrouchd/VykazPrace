@@ -1,0 +1,17 @@
+FROM --platform=$BUILDPLATFORM mcr.microsoft.com/dotnet/sdk:10.0 AS build
+ARG TARGETARCH
+WORKDIR /src
+COPY NuGet.Config global.json ./
+COPY vykaz-prace-api/src/VykazPrace.Api/VykazPrace.Api.csproj vykaz-prace-api/src/VykazPrace.Api/
+RUN dotnet restore vykaz-prace-api/src/VykazPrace.Api -a $TARGETARCH
+COPY vykaz-prace-api/src/VykazPrace.Api/ vykaz-prace-api/src/VykazPrace.Api/
+RUN dotnet publish vykaz-prace-api/src/VykazPrace.Api -c Release -a $TARGETARCH --self-contained false --no-restore -p:UseAppHost=false -o /app
+
+FROM mcr.microsoft.com/dotnet/aspnet:10.0
+WORKDIR /app
+COPY --from=build /app .
+RUN mkdir -p /app/data/keys /app/data/backups && chown -R app:app /app/data
+USER app
+ENV ASPNETCORE_HTTP_PORTS=8080
+EXPOSE 8080
+ENTRYPOINT ["dotnet", "VykazPrace.Api.dll"]
